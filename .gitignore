@@ -1,0 +1,11 @@
+# Base de données locale (générée par Docker)
+*.db
+db/
+
+# Fichiers système Windows
+Thumbs.db
+desktop.ini
+
+# Fichiers Python
+__pycache__/
+*.pyc

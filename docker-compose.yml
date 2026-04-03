@@ -1,0 +1,74 @@
+# docker-compose.yml
+# Ce fichier orchestre le lancement des 2 conteneurs du projet
+
+
+services:
+
+  # ── Service 1 : Base de données SQLite ──────────────────────
+  db:
+    # On utilise une image Linux Alpine très légère
+    # Alpine a déjà SQLite installé par défaut
+    image: alpine:latest
+
+    # Nom du conteneur
+    container_name: sqlite_db
+
+    # Le volume partagé entre les 2 conteneurs
+    # /data dans le conteneur = dossier persistant sur ton PC
+    volumes:
+      - Marie_KILO_db_data:/data
+
+    # On garde le conteneur actif avec une boucle infinie
+    # "sh -c" = lance une commande shell
+    # "while true; do sleep 30; done" = boucle infinie qui attend
+    command: sh -c "while true; do sleep 30; done"
+
+    # Healthcheck : vérifie que le dossier /data est accessible
+    # touch crée un fichier vide juste pour tester l'accès
+    healthcheck:
+      test: ["CMD", "sh", "-c", "touch /data/.health && echo ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 3s
+
+  # ── Service 2 : Scripts Python ──────────────────────────────
+  scripts:
+    # On construit notre propre image avec le Dockerfile
+    build: .
+
+    # Nom du conteneur
+    container_name: python_scripts
+
+    # Démarre UNIQUEMENT après que db soit prêt
+    depends_on:
+      db:
+        condition: service_healthy
+
+    # Même volume partagé que db
+    # Python écrit ventes.db dans /data
+    volumes:
+      - Marie_KILO_db_data:/data
+
+    # Variable d'environnement : chemin vers la base de données
+    environment:
+      - DB_PATH=/data/ventes.db
+
+    # Lance le script Python au démarrage
+    command: python scripts/main.py
+
+# ── Volumes ───────────────────────────────────────────────────
+# Déclare le volume partagé entre les 2 conteneurs
+volumes:
+  Marie_KILO_db_data:
+
+
+## En résumé, ce qui se passe quand tu lances Docker :
+#1. Docker crée le volume db_data (le dossier partagé)
+#2. Docker démarre le conteneur "db" (SQLite)
+#3. Docker vérifie que SQLite fonctionne (healthcheck)
+#4. Docker démarre le conteneur "scripts" (Python)
+#5. Python lit les CSV, crée la BDD, fait les analyses
+#6. Le fichier ventes.db est créé dans le volume partagé
+
+
